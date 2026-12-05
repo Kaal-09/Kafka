@@ -1,0 +1,40 @@
+mykafka/
+├── go.mod
+├── Makefile
+├── README.md
+├── cmd/
+│   ├── broker/main.go        # starts the broker server
+│   ├── producer/main.go      # simple CLI producer for testing
+│   └── consumer/main.go      # simple CLI consumer for testing
+├── internal/
+│   ├── log/                  # storage engine (build this first)
+│   │   ├── store.go          # append-only file of raw record bytes
+│   │   ├── index.go          # offset -> file position (mmap'd or plain file)
+│   │   ├── segment.go        # one store + one index, with base offset
+│   │   ├── log.go            # list of segments, rolls over when full
+│   │   ├── config.go         # max segment size, max index size, etc.
+│   │   └── log_test.go
+│   ├── broker/
+│   │   ├── broker.go         # owns topics, handles requests
+│   │   ├── topic.go          # topic = N partitions
+│   │   └── partition.go      # partition = one log.Log
+│   ├── protocol/
+│   │   ├── messages.go       # request/response types (Produce, Fetch, Metadata)
+│   │   ├── codec.go          # binary encode/decode (length-prefixed frames)
+│   │   └── codec_test.go
+│   ├── server/
+│   │   ├── server.go         # TCP listener, connection loop
+│   │   └── handler.go        # dispatches requests to the broker
+│   ├── client/
+│   │   ├── producer.go       # client library: Send(topic, key, value)
+│   │   └── consumer.go       # client library: Poll(topic, partition, offset)
+│   ├── offsets/              # (later) consumer offset tracking
+│   │   └── manager.go
+│   ├── group/                # (later) consumer groups and rebalancing
+│   │   └── coordinator.go
+│   └── replication/          # (later) leader/follower, or Raft
+│       └── replicator.go
+├── pkg/
+│   └── config/config.go      # broker config (port, data dir, etc.)
+├── data/                     # runtime log files (add to .gitignore)
+└── .gitignore
