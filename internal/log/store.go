@@ -1,7 +1,5 @@
 package log
 
-package log
-
 import (
 	"bufio"
 	"encoding/binary"
