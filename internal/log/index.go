@@ -22,6 +22,7 @@ var (
 	ErrPositionOverflow = errors.New("index: position exceeds uint32")
 )
 
+// todo add index recovery.
 type index struct {
 	*os.File
 	mu      sync.RWMutex
