@@ -39,15 +39,16 @@ func newStore(f *os.File) (*store, error) {
 // Append writes p to the store.
 // Returns: n = total bytes written, pos = where this record starts.
 func (s *store) Append(p []byte) (n uint64, pos uint64, err error) {
+	//todo-implemetn hard append + see if appends can be kept longer in ram.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	pos = s.size
-	if err := binary.Write(s.buf, enc, uint64(len(p))); err != nil {
-		return 0, 0, err
+	if err := binary.Write(s.buf, enc, uint64(len(p))); err != nil { // slow
+		return 0, 0, err // not sure will see later
 	}
 
-	w, err := s.buf.Write(p)
+	w, err := s.buf.Write(p) // does not gurantee imidiate write, need to do something of this latter.
 	if err != nil {
 		return 0, 0, err
 	}
@@ -61,7 +62,7 @@ func (s *store) Append(p []byte) (n uint64, pos uint64, err error) {
 func (s *store) Read(pos uint64) (b []byte, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err = s.buf.Flush(); err != nil {
+	if err = s.buf.Flush(); err != nil { // flush does not gurantee persistance, will see later
 		return nil, err
 	}
 	if pos+lenWidth > s.size {
