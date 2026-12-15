@@ -52,7 +52,7 @@ func newIndex(f *os.File, maxSize uint64) (*index, error) {
 	}, nil
 }
 
-func (idx *index) Write(off uint32, pos uint64) error {
+func (idx *index) Write(off uint32, pos uint64) error { // offset can be removed also, currently its fine for basic validation
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 
