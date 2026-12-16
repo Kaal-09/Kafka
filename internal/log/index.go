@@ -20,6 +20,7 @@ var (
 	ErrIndexFull        = errors.New("index: maximum size reached")
 	ErrInvalidOffset    = errors.New("index: non-sequential offset")
 	ErrPositionOverflow = errors.New("index: position exceeds uint32")
+	ErrIndexEmpty       = errors.New("index: no entries")
 )
 
 // todo add index recovery.
@@ -52,7 +53,7 @@ func newIndex(f *os.File, maxSize uint64) (*index, error) {
 	}, nil
 }
 
-func (idx *index) Write(off uint32, pos uint64) error { // offset can be removed also, currently its fine for basic validation
+func (idx *index) Write(off uint32, pos uint64) error {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 
@@ -72,12 +73,12 @@ func (idx *index) Write(off uint32, pos uint64) error { // offset can be removed
 	enc.PutUint32(entry[:offWidth], off)
 	enc.PutUint32(entry[offWidth:], uint32(pos))
 
-	n, err := idx.File.WriteAt(entry[:], int64(idx.size)) // no-buffering, but again still hard write is needed.
+	n, err := idx.File.WriteAt(entry[:], int64(idx.size))
 	if err != nil {
 		return err
 	}
 
-	if n != entWidth { // will handel curruption later.
+	if n != entWidth {
 		return io.ErrShortWrite
 	}
 
@@ -106,11 +107,21 @@ func (idx *index) Read(off uint32) (
 	offset = enc.Uint32(entry[:offWidth])
 	pos = uint64(enc.Uint32(entry[offWidth:]))
 
-	if offset != off { // will make it better latter.
+	if offset != off {
 		return 0, 0, ErrIndexCorrupt
 	}
 
 	return offset, pos, nil
+}
+
+// Last returns the final entry, or ErrIndexEmpty if there are none.
+// The segment uses it to recover its next offset after a restart.
+func (idx *index) Last() (offset uint32, pos uint64, err error) {
+	n := idx.Entries()
+	if n == 0 {
+		return 0, 0, ErrIndexEmpty
+	}
+	return idx.Read(uint32(n - 1))
 }
 
 func (idx *index) Entries() uint64 {
@@ -127,7 +138,6 @@ func (idx *index) IsFull() bool {
 	return idx.maxSize-idx.size < entWidth
 }
 
-// will do something of this latter as its expensive.
 func (idx *index) Sync() error {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
