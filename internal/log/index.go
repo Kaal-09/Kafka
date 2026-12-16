@@ -70,7 +70,7 @@ func (idx *index) Write(off uint32, pos uint64) error {
 	}
 
 	var entry [entWidth]byte
-	enc.PutUint32(entry[:offWidth], off)
+	enc.PutUint32(entry[:offWidth], off) // for-now only
 	enc.PutUint32(entry[offWidth:], uint32(pos))
 
 	n, err := idx.File.WriteAt(entry[:], int64(idx.size))

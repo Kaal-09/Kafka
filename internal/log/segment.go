@@ -36,7 +36,6 @@ func newSegment(dir string, baseOffset uint64, c Config) (*segment, error) {
 		return nil, err
 	}
 
-	// Store uses O_APPEND; the index must NOT, because it uses WriteAt.
 	storeFile, err := os.OpenFile(
 		segmentName(dir, baseOffset, "store"),
 		os.O_RDWR|os.O_CREATE|os.O_APPEND, 0644,
@@ -157,7 +156,7 @@ func (s *segment) Close() error {
 	defer s.mu.Unlock()
 
 	err := s.store.Close() // flushes the buffer first
-	if serr := s.index.Sync(); err == nil {
+	if serr := s.index.Close(); err == nil {
 		err = serr
 	}
 	if cerr := s.index.Close(); err == nil {
