@@ -176,3 +176,17 @@ func (s *segment) Remove() error {
 	}
 	return os.Remove(storeName)
 }
+
+func (s *segment) Sync() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.store.Sync(); err != nil {
+		return err
+	}
+	if err := s.index.Sync(); err != nil {
+		return err
+	}
+
+	return nil
+}

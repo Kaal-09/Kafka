@@ -114,6 +114,13 @@ func (idx *index) Read(off uint32) (
 	return offset, pos, nil
 }
 
+func (idx *index) Size() uint64 {
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+
+	return idx.size
+}
+
 // Last returns the final entry, or ErrIndexEmpty if there are none.
 // The segment uses it to recover its next offset after a restart.
 func (idx *index) Last() (offset uint32, pos uint64, err error) {

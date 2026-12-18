@@ -105,3 +105,10 @@ func (s *store) Close() error {
 	}
 	return s.File.Close()
 }
+
+func (s *store) Sync() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.File.Sync()
+}
