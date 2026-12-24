@@ -20,7 +20,7 @@ var (
 
 // WriteFrame writes: [4-byte length][1-byte type][4-byte request ID][body].
 // The length counts everything after itself (1 + 4 + len(body)).
-func WriteFrame(w io.Writer, t MsgType, id uint32, body []byte) error {
+func WriteFrame(w io.Writer, t APIKey, id uint32, body []byte) error {
 	n := headerSize + len(body)
 	if n > MaxFrameSize {
 		return ErrFrameTooLarge
@@ -36,7 +36,7 @@ func WriteFrame(w io.Writer, t MsgType, id uint32, body []byte) error {
 
 // ReadFrame reads exactly one frame. It returns io.EOF only if the stream
 // ended cleanly before any byte of a new frame.
-func ReadFrame(r io.Reader) (MsgType, uint32, []byte, error) {
+func ReadFrame(r io.Reader) (APIKey, uint32, []byte, error) {
 	var lenBuf [4]byte
 	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
 		return 0, 0, nil, err
@@ -55,7 +55,7 @@ func ReadFrame(r io.Reader) (MsgType, uint32, []byte, error) {
 		}
 		return 0, 0, nil, err
 	}
-	return MsgType(buf[0]), binary.BigEndian.Uint32(buf[1:5]), buf[5:], nil
+	return APIKey(buf[0]), binary.BigEndian.Uint32(buf[1:5]), buf[5:], nil
 }
 
 // ---- primitive encoding ----

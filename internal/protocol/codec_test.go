@@ -11,27 +11,27 @@ import (
 
 func TestFrameRoundTrip(t *testing.T) {
 	var buf bytes.Buffer
-	if err := WriteFrame(&buf, TypeFetchRequest, 42, []byte("hello")); err != nil {
+	if err := WriteFrame(&buf, APIFetchRequest, 42, []byte("hello")); err != nil {
 		t.Fatal(err)
 	}
 	typ, id, body, err := ReadFrame(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if typ != TypeFetchRequest || id != 42 || string(body) != "hello" {
+	if typ != APIFetchRequest || id != 42 || string(body) != "hello" {
 		t.Fatalf("got %v %v %q", typ, id, body)
 	}
 }
 
 func TestTwoFramesBackToBack(t *testing.T) {
 	var buf bytes.Buffer
-	WriteFrame(&buf, TypeProduceRequest, 1, []byte("a"))
-	WriteFrame(&buf, TypeProduceResponse, 2, []byte("bb"))
+	WriteFrame(&buf, APIProduceRequest, 1, []byte("a"))
+	WriteFrame(&buf, APIProduceResponse, 2, []byte("bb"))
 	for i, want := range []struct {
-		typ  MsgType
+		typ  APIKey
 		id   uint32
 		body string
-	}{{TypeProduceRequest, 1, "a"}, {TypeProduceResponse, 2, "bb"}} {
+	}{{APIProduceRequest, 1, "a"}, {APIProduceResponse, 2, "bb"}} {
 		typ, id, body, err := ReadFrame(&buf)
 		if err != nil || typ != want.typ || id != want.id || string(body) != want.body {
 			t.Fatalf("frame %d: %v %v %q %v", i, typ, id, body, err)
@@ -44,7 +44,7 @@ func TestTwoFramesBackToBack(t *testing.T) {
 
 func TestEmptyBodyFrame(t *testing.T) {
 	var buf bytes.Buffer
-	WriteFrame(&buf, TypeFetchRequest, 7, nil)
+	WriteFrame(&buf, APIFetchRequest, 7, nil)
 	_, id, body, err := ReadFrame(&buf)
 	if err != nil || id != 7 || len(body) != 0 {
 		t.Fatalf("%v %v %v", id, body, err)
@@ -53,7 +53,7 @@ func TestEmptyBodyFrame(t *testing.T) {
 
 func TestTruncatedFrame(t *testing.T) {
 	var buf bytes.Buffer
-	WriteFrame(&buf, TypeFetchRequest, 1, []byte("hello world"))
+	WriteFrame(&buf, APIFetchRequest, 1, []byte("hello world"))
 	full := buf.Bytes()
 	for cut := 1; cut < len(full); cut++ {
 		_, _, _, err := ReadFrame(bytes.NewReader(full[:cut]))
@@ -70,7 +70,7 @@ func TestOversizedLength(t *testing.T) {
 	if !errors.Is(err, ErrFrameTooLarge) {
 		t.Fatalf("got %v", err)
 	}
-	if err := WriteFrame(io.Discard, TypeProduceRequest, 1, make([]byte, MaxFrameSize)); !errors.Is(err, ErrFrameTooLarge) {
+	if err := WriteFrame(io.Discard, APIFetchRequest, 1, make([]byte, MaxFrameSize)); !errors.Is(err, ErrFrameTooLarge) {
 		t.Fatalf("write: got %v", err)
 	}
 }
