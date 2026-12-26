@@ -2,7 +2,6 @@ package protocol
 
 import (
 	"encoding/binary"
-	"errors"
 	"io"
 )
 
@@ -10,12 +9,6 @@ const (
 	// MaxFrameSize bounds the bytes after the 4-byte length prefix.
 	MaxFrameSize = 1 << 20 // 1 MiB
 	headerSize   = 5       // 1 type byte + 4 request ID bytes
-)
-
-var (
-	ErrFrameTooLarge = errors.New("protocol: frame too large")
-	ErrFrameTooShort = errors.New("protocol: frame too short")
-	ErrMalformed     = errors.New("protocol: malformed message")
 )
 
 // WriteFrame writes: [4-byte length][1-byte type][4-byte request ID][body].

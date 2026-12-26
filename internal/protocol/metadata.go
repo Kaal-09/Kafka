@@ -100,6 +100,7 @@ func (m *MetadataResponse) EncodeMetadataResponse() []byte {
 	return e.buf
 }
 
+// will add error handeling here latter
 func DecodeMetadataResponse(b []byte) (*MetadataResponse, error) {
 	d := decoder{buf: b}
 	m := &MetadataResponse{}
