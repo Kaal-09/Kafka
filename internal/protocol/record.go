@@ -53,3 +53,20 @@ func (r *Record) decode(d *decoder) {
 		}
 	}
 }
+
+// actual kafka record batch format -> goal
+// type RecordBatch struct {
+//     BaseOffset           int64
+//     BatchLength          int32
+//     PartitionLeaderEpoch int32
+//     Magic                int8
+//     CRC                  uint32
+//     Attributes           int16
+//     LastOffsetDelta      int32
+//     BaseTimestamp        int64
+//     MaxTimestamp         int64
+//     ProducerID           int64
+//     ProducerEpoch        int16
+//     BaseSequence         int32
+//     Records              []Record
+// }

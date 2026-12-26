@@ -40,7 +40,7 @@ type FetchResponse struct {
 }
 
 // smallest possible encoded FetchedRecord: offset 8 + ts 8 + two -1 lengths 4+4
-const minFetchedRecordSize = 24
+const minFetchedRecordSize = 28
 
 func (m *FetchResponse) Encode() []byte {
 	var e encoder
