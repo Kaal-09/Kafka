@@ -215,14 +215,7 @@ func (l *Log) NextOffset() uint64 {
 }
 
 // Size returns the total logical size of all store and index files.
-func (l *Log) Size() (uint64, error) {
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-
-	if l.closed {
-		return 0, ErrLogClosed
-	}
-
+func (l *Log) Size() uint64 {
 	var totalSize uint64
 	totalSize = 0
 	for _, s := range l.segments {
@@ -230,7 +223,7 @@ func (l *Log) Size() (uint64, error) {
 		totalSize += s.store.Size()
 	}
 
-	return totalSize, nil
+	return totalSize
 }
 
 func (l *Log) SegmentCount() int {

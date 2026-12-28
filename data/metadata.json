@@ -1,0 +1,8 @@
+{
+    "topic-id": {
+        "PartitionCnt" : 10
+    },
+    "topic-id2": {
+        "PartitionCnt" : 4
+    }
+}
