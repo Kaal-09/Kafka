@@ -9,11 +9,6 @@ import (
 	"github.com/Kaal-09/Kafka/internal/log"
 )
 
-var (
-	ErrPartionClosed    = errors.New("partition: closed")
-	ErrOffsetOutOfRange = errors.New("partition: offset out of range")
-)
-
 type Partition struct {
 	mu         sync.RWMutex
 	id         uint16
@@ -149,12 +144,13 @@ func (p *Partition) Close() error {
 
 // Remove deletes the data. It works on open partitions only.
 func (p *Partition) Remove() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
 	if p.closed {
 		return ErrPartionClosed
 	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
 	p.closed = true
 	return p.log.Remove()
 }

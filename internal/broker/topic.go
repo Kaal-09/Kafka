@@ -15,22 +15,6 @@ import (
 	"github.com/Kaal-09/Kafka/internal/log"
 )
 
-var (
-	ErrInvalidTopicName           = errors.New("topic: invalid name")
-	ErrInvalidPartitionCount      = errors.New("topic: invalid partition count")
-	ErrPartitionNotFound          = errors.New("topic: partition not found")
-	ErrTopicClosed                = errors.New("topic: closed")
-	ErrRecordTooLarge             = errors.New("topic: record too large")
-	ErrTopicDoesntExistInMetadata = errors.New("topic: topic doesnt exist in metadata")
-	ErrPartitionIdTooLarge        = errors.New("topic: partition id, too large")
-	ErrPartitionIdInvalid         = errors.New("topic: partition id must be the next free id")
-	ErrPartitionSync              = errors.New("topic: cant sync the partition")
-	ErrTopicPartiallyClosed       = errors.New("topic: not all partitions are nesessarily closed")
-	ErrTopicPartiallyRemoved      = errors.New("topic: not all partitions may be removed")
-)
-
-// Topic.mu guards partitions and closed. Exported methods take it once;
-// unexported helpers expect the caller to hold it.
 type Topic struct {
 	mu            sync.RWMutex
 	id            uint16
@@ -69,7 +53,7 @@ func (t *Topic) setup(partitionCnt uint16, hardSet bool) error {
 
 		stored, err := t.extractMetadata()
 		if err != nil && !errors.Is(err, ErrTopicDoesntExistInMetadata) && !errors.Is(err, os.ErrNotExist) {
-			// not fatal, but don't hide it
+			// need a custom logger here
 			stdlog.Printf("topic %s: reading metadata: %v", t.name, err)
 		}
 		if stored > partitionCnt {
@@ -80,11 +64,22 @@ func (t *Topic) setup(partitionCnt uint16, hardSet bool) error {
 	return t.addPartitions(partitionCnt)
 }
 
-// openPartition tries once, then retries the configured number of times.
+// openPartition tries once, then retries the configured number of times. err will never be nil
 func (t *Topic) openPartition(id uint16) (*Partition, error) {
 	part, err := NewPartition(t.dir, id, t.logConfig)
-	for i := 0; err != nil && i < int(t.config.PartitionCreationFaliureRetryCnt); i++ {
+	if err == nil {
+		return part, ErrPartitionOpenSucess
+	}
+
+	var errs []error
+	errs = append(errs, errors.Join(errPartitionOpen(id), err))
+	for i := 0; i < int(t.config.PartitionCreationFaliureRetryCnt); i++ {
 		part, err = NewPartition(t.dir, id, t.logConfig)
+		if err == nil {
+			errs = append(errs, ErrPartitionOpenSucess)
+			return part, errors.Join(errs...)
+		}
+		errs = append(errs, err)
 	}
 	return part, err
 }
@@ -96,9 +91,10 @@ func (t *Topic) addPartitions(cnt uint16) error {
 	}
 	for i := 0; i < int(cnt); i++ {
 		part, err := t.openPartition(uint16(len(t.partitions)))
-		if err != nil {
+		if !errors.Is(err, ErrPartitionOpenSucess) {
 			return err
-		}
+		} // else all errors will be logged
+
 		t.partitions = append(t.partitions, part)
 	}
 	return nil
@@ -170,6 +166,10 @@ func (t *Topic) getPartition(id uint16) (*Partition, error) {
 }
 
 func (t *Topic) Append(partitionID uint16, record []byte) (uint64, error) {
+	if t.closed {
+		return 0, ErrTopicClosed
+	}
+
 	if t.maxRecordSize > 0 && uint64(len(record)) > uint64(t.maxRecordSize) {
 		return 0, ErrRecordTooLarge
 	}
@@ -181,6 +181,10 @@ func (t *Topic) Append(partitionID uint16, record []byte) (uint64, error) {
 }
 
 func (t *Topic) Read(partitionID uint16, offset uint64) ([]byte, error) {
+	if t.closed {
+		return nil, ErrTopicClosed
+	}
+
 	part, err := t.GetPartition(partitionID)
 	if err != nil {
 		return nil, err
@@ -245,19 +249,44 @@ func (t *Topic) Size() uint64 {
 }
 
 func (t *Topic) Sync(partitionID uint16) error {
+	if t.closed {
+		return ErrTopicClosed
+	}
+
 	part, err := t.GetPartition(partitionID)
 	if err != nil {
-		return errors.Join(ErrPartitionSync, err)
+		return errors.Join(errPartitionSyncFaliure(partitionID), err)
 	}
-	return t.syncPartition(part)
+
+	errs := t.syncPartition(part)
+	if errors.Is(errs, ErrPartitionSyncSuccess) {
+		// log errs here or whatever
+		return nil
+	}
+
+	return errs
 }
 
+// returns non-nil error each time
 func (t *Topic) syncPartition(part *Partition) error {
+	var errs []error
+
 	err := part.Sync()
-	for i := 0; err != nil && i < int(t.config.PartitionSyncRetryCnt); i++ {
-		err = part.Sync()
+	if err == nil {
+		errs = append(errs, ErrPartitionSyncSuccess)
+		return errors.Join(errs...)
 	}
-	return err
+
+	errs = append(errs, errPartitionSync(part.id))
+	for i := 0; i < int(t.config.PartitionSyncRetryCnt); i++ {
+		err = part.Sync()
+		if err == nil {
+			errs = append(errs, ErrPartitionSyncSuccess)
+			return errors.Join(errs...)
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 func (t *Topic) SyncAll() error {
@@ -274,8 +303,11 @@ func (t *Topic) SyncAll() error {
 	return errors.Join(errs...)
 }
 
-// Close closes one partition. Closing it twice is not an error.
 func (t *Topic) Close(partitionID uint16) error {
+	if t.closed {
+		return ErrTopicClosed
+	}
+
 	part, err := t.GetPartition(partitionID)
 	if err != nil {
 		return err
