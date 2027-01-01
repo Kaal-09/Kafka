@@ -26,6 +26,7 @@ var (
 	ErrPartitionOpenSucess        = errors.New("topic: parition opened successfully")
 	ErrPartitionSync              = errors.New("topic: error occured in syncing partition, it may be synced on retry")
 	ErrPartitionSyncSuccess       = errors.New("topic: partition synced successfully")
+	ErrTopicExists                = errors.New("topic: Topic already exists")
 )
 
 func errPartitionOpen(partitionID uint16) error {
